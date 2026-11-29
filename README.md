@@ -1,7 +1,9 @@
 # reka18's apt repository
 
-Debian and Ubuntu packages for reka18's projects, served from GitHub Pages
-at <https://reka18.github.io/apt>.
+Debian and Ubuntu packages for reka18's projects. The packages and their
+signed index are the assets of this repository's
+[`stable` release](https://github.com/reka18/apt/releases/tag/stable); git
+holds only the script that publishes them, the public key and these docs.
 
 | Package | What it is |
 |---|---|
@@ -15,8 +17,8 @@ per architecture (amd64 and arm64) runs on any Debian or Ubuntu release.
 
 ```sh
 sudo install -d -m 755 /etc/apt/keyrings
-sudo curl -fsSL https://reka18.github.io/apt/reka18-apt.asc -o /etc/apt/keyrings/reka18-apt.asc
-echo "deb [signed-by=/etc/apt/keyrings/reka18-apt.asc] https://reka18.github.io/apt stable main" \
+sudo curl -fsSL https://raw.githubusercontent.com/reka18/apt/main/reka18-apt.asc -o /etc/apt/keyrings/reka18-apt.asc
+echo "deb [signed-by=/etc/apt/keyrings/reka18-apt.asc] https://github.com/reka18/apt/releases/download/stable ./" \
   | sudo tee /etc/apt/sources.list.d/reka18.list
 sudo apt update
 ```
@@ -65,17 +67,18 @@ key it has is close to expiring.
 ## How packages get here
 
 Each project's release scripts build its `.deb` files from the same static
-binaries as the release tarballs, on the maintainer's own Mac. They then
-run [`scripts/publish.sh`](scripts/publish.sh) here, which:
+binaries as the release tarballs, on the maintainer's own Mac, and run
+[`scripts/publish.sh`](scripts/publish.sh) from this repository, which:
 
-1. copies each `.deb` to `pool/main/<letter>/<package>/`, and refuses to
-   replace a published version with different contents;
-2. removes all but each package's ten newest versions;
-3. rebuilds `dists/stable/main/binary-<arch>/Packages` from the whole pool;
-4. writes `dists/stable/Release` and signs it as `InRelease` and
-   `Release.gpg`.
+1. takes a lock, so two releases can't publish at once;
+2. downloads the current `Packages` index and adds each new package,
+   refusing to replace a published version with different contents;
+3. drops all but each package's ten newest versions;
+4. writes `Release` and signs it as `InRelease` and `Release.gpg`;
+5. uploads the new packages, then the index, then deletes the dropped
+   packages.
 
-The result is pushed as a signed commit. No CI system builds a package or
-holds the key. Don't edit `dists/` or `pool/` by hand.
+No CI system builds a package or holds the key, and nothing is committed.
+Don't edit the release's assets by hand.
 
 Why it's built this way is in [DECISIONLOG.md](DECISIONLOG.md).

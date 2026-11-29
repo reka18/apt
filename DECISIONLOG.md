@@ -4,25 +4,52 @@ Why this apt repository is the way it is: each decision, when it was made,
 and why. Newest first. Add an entry in the same commit or pull request that
 makes a decision.
 
+## 2026-11-29: Packages live in a GitHub release, not in git
+
+- **Decision:** the packages and the signed index are the assets of one
+  GitHub release, `stable`, laid out as a "flat" apt repository (the
+  index and the packages side by side). Users' apt points at
+  `https://github.com/reka18/apt/releases/download/stable ./`. Git holds
+  only `scripts/publish.sh`, the public key and the docs, and GitHub Pages
+  is off. This replaces the Pages entry below, before anything was
+  published there.
+- **Why:**
+  - Release binaries stay out of git. Committed packages would stay in the
+    history forever, even after pruning, and CodeSmith's are about 25 MB
+    a release.
+  - Git LFS doesn't help: Pages serves LFS pointer files instead of their
+    contents, and LFS bandwidth has a monthly quota.
+  - Release assets have no total size limit that matters here, and GitHub
+    serves them from its CDN.
+  - A flat repository has no suites or components, which this repository
+    didn't need (the static binaries run on every release, see below).
+- **Cost:** a publish uploads the index files one after another, so an
+  `apt update` in those few seconds can see a hash mismatch, and succeeds
+  on the next try.
+- Checked with apt on Debian 12 and Ubuntu 24.04, amd64 and arm64, against
+  a test release.
+
 ## 2026-11-29: Each package keeps its ten newest versions
 
-- **Decision:** the pool holds only each package's newest ten versions,
-  on every architecture. `scripts/publish.sh` removes older ones when it
-  adds a new one (`KEEP` changes the number).
-- **Why:** CodeSmith's packages are about 25 MB per release, against about
-  0.5 MB for tailbus and tailhop, so an unpruned pool would pass Pages'
-  1 GB limit after roughly 35 to 40 CodeSmith releases. Ten versions of
-  every project fit easily, and only the ten newest releases are
-  supported.
-- **Cost:**
-  - Anyone pinned to an older version can no longer install it with apt.
-    The release tarballs stay on each project's GitHub releases.
-  - Removed packages stay in this repository's git history, so the
-    repository keeps growing, by about 25 MB per CodeSmith release. GitHub
-    recommends keeping a Pages source repository under 1 GB as well, which
-    the history passes after roughly 40 CodeSmith releases. Before then,
-    the history needs squashing to one commit, a force-push that the
-    ruleset has to allow for that one push.
+- **Decision:** only each package's newest ten versions stay published, on
+  every architecture. `scripts/publish.sh` deletes older ones when it adds
+  a new one (`KEEP` changes the number).
+- **Why:** only the ten newest releases are supported, and it keeps the
+  release's size bounded.
+- **Cost:** anyone pinned to an older version can no longer install it with
+  apt. The release tarballs stay on each project's GitHub releases.
+
+## 2026-11-29: One publish at a time, and the passphrase checked first
+
+- **Decision:** `scripts/publish.sh` takes a lock (a `publish.lock` asset,
+  which GitHub refuses to upload twice) and waits up to ten minutes for
+  another publish. `--check` signs a test message, and each project's
+  `ship-release.sh` runs it before anything goes public.
+- **Why:** two releases publishing at once would each write an index
+  without the other's package. A wrong passphrase found only when signing
+  the index would leave a public release with no apt package.
+- **Cost:** a publish that dies without cleaning up leaves the lock, and the
+  next publish says how to delete it.
 
 ## 2026-11-29: A signed apt repository on GitHub Pages
 
@@ -38,8 +65,8 @@ makes a decision.
   - A Launchpad PPA builds from source on Ubuntu's machines, for Ubuntu
     only, and is hard for Rust projects. Packaging the static musl
     binaries works on every Debian and Ubuntu release.
-- **Cost:** Pages limits a site to 1 GB. Each package is about 0.5 MB, so
-  old versions can stay for a long time before any need pruning.
+- **Superseded** the same day, before anything was published, by
+  "Packages live in a GitHub release, not in git" above.
 
 ## 2026-11-29: Its own OpenPGP key
 
@@ -62,6 +89,8 @@ makes a decision.
   amd64 and arm64, not a suite per Debian or Ubuntu release.
 - **Why:** the packages hold static binaries with no library dependencies,
   so the same package works everywhere.
+- **Since then** a flat repository, with no suite or component at all
+  ("Packages live in a GitHub release" above). The reason still holds.
 
 ## 2026-11-29: The index is built by a shell script, not apt's tools
 
