@@ -16,6 +16,11 @@
 # refused when it isn't: a published version never changes. When nothing
 # is new, the index isn't touched.
 #
+# Only each package's newest KEEP versions (default 10) stay in the pool;
+# older ones are removed when a new one is added. Versions are ordered with
+# sort -V, which matches Debian's order for plain X.Y.Z-N versions (it
+# doesn't know '~').
+#
 # Nothing here commits or pushes. The caller (a project's ship-release.sh)
 # commits the result as a signed commit and pushes it.
 set -eu
@@ -29,6 +34,8 @@ cd "$root"
 archs="amd64 arm64"
 suite=stable
 component=main
+keep=${KEEP:-10}
+case "$keep" in ''|*[!0-9]*|0) echo "publish: error: KEEP must be a positive number" >&2; exit 1 ;; esac
 
 key=${REKA18_APT_KEY:-}
 if [ -z "$key" ]; then
@@ -90,8 +97,26 @@ for deb in "$@"; do
     say "publish: added $dest"
 done
 
+# ---------------------------------------------------------------- prune
+
+# Keep each package's newest $keep versions, every architecture of each.
+pruned=0
+for dir in pool/"$component"/*/*/; do
+    [ -d "$dir" ] || continue
+    pkg=$(basename "$dir")
+    old=$(find "$dir" -name "${pkg}_*_*.deb" | sed -e 's|.*/||' -e "s|^${pkg}_||" -e 's|_[^_]*\.deb$||' \
+        | sort -u | sort -V | awk -v k="$keep" '{v[NR]=$0} END {for (i = 1; i <= NR - k; i++) print v[i]}')
+    for ver in $old; do
+        for f in "$dir${pkg}_${ver}"_*.deb; do
+            rm -f "$f"
+            pruned=$((pruned + 1))
+            say "publish: removed $f (only the newest $keep versions are kept)"
+        done
+    done
+done
+
 # Re-signing an unchanged index would only change its date.
-if [ "$added" -eq 0 ] && [ -f "dists/${suite}/InRelease" ]; then
+if [ "$added" -eq 0 ] && [ "$pruned" -eq 0 ] && [ -f "dists/${suite}/InRelease" ]; then
     say "publish: nothing new; the index is unchanged"
     exit 0
 fi
