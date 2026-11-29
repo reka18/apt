@@ -26,6 +26,9 @@ packages only, not for any other source.
 
 ## Install and upgrade
 
+Only each package's ten newest versions are kept here. Older releases are
+still on each project's GitHub releases page.
+
 ```sh
 sudo apt install tailbus tailhop
 sudo apt upgrade
@@ -67,8 +70,9 @@ run [`scripts/publish.sh`](scripts/publish.sh) here, which:
 
 1. copies each `.deb` to `pool/main/<letter>/<package>/`, and refuses to
    replace a published version with different contents;
-2. rebuilds `dists/stable/main/binary-<arch>/Packages` from the whole pool;
-3. writes `dists/stable/Release` and signs it as `InRelease` and
+2. removes all but each package's ten newest versions;
+3. rebuilds `dists/stable/main/binary-<arch>/Packages` from the whole pool;
+4. writes `dists/stable/Release` and signs it as `InRelease` and
    `Release.gpg`.
 
 The result is pushed as a signed commit. No CI system builds a package or

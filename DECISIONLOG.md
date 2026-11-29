@@ -4,6 +4,26 @@ Why this apt repository is the way it is: each decision, when it was made,
 and why. Newest first. Add an entry in the same commit or pull request that
 makes a decision.
 
+## 2026-11-29: Each package keeps its ten newest versions
+
+- **Decision:** the pool holds only each package's newest ten versions,
+  on every architecture. `scripts/publish.sh` removes older ones when it
+  adds a new one (`KEEP` changes the number).
+- **Why:** CodeSmith's packages are about 25 MB per release, against about
+  0.5 MB for tailbus and tailhop, so an unpruned pool would pass Pages'
+  1 GB limit after roughly 35 to 40 CodeSmith releases. Ten versions of
+  every project fit easily, and only the ten newest releases are
+  supported.
+- **Cost:**
+  - Anyone pinned to an older version can no longer install it with apt.
+    The release tarballs stay on each project's GitHub releases.
+  - Removed packages stay in this repository's git history, so the
+    repository keeps growing, by about 25 MB per CodeSmith release. GitHub
+    recommends keeping a Pages source repository under 1 GB as well, which
+    the history passes after roughly 40 CodeSmith releases. Before then,
+    the history needs squashing to one commit, a force-push that the
+    ruleset has to allow for that one push.
+
 ## 2026-11-29: A signed apt repository on GitHub Pages
 
 - **Decision:** reka18's projects are installed on Debian and Ubuntu from
