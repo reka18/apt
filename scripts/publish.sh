@@ -13,7 +13,8 @@
 # --check only checks gpg and the key, then exits.
 #
 # A package already in the pool is left alone when it's identical, and
-# refused when it isn't: a published version never changes.
+# refused when it isn't: a published version never changes. When nothing
+# is new, the index isn't touched.
 #
 # Nothing here commits or pushes. The caller (a project's ship-release.sh)
 # commits the result as a signed commit and pushes it.
@@ -65,6 +66,7 @@ field() { printf '%s\n' "$2" | awk -v f="$1" -F': ' '$1==f{print $2; exit}'; }
 
 # ---------------------------------------------------------------- add
 
+added=0
 for deb in "$@"; do
     [ -f "$deb" ] || die "$deb: no such file"
     ctl=$(control_of "$deb")
@@ -84,8 +86,15 @@ for deb in "$@"; do
     fi
     mkdir -p "$dir"
     cp "$deb" "$dest"
+    added=$((added + 1))
     say "publish: added $dest"
 done
+
+# Re-signing an unchanged index would only change its date.
+if [ "$added" -eq 0 ] && [ -f "dists/${suite}/InRelease" ]; then
+    say "publish: nothing new; the index is unchanged"
+    exit 0
+fi
 
 # ---------------------------------------------------------------- index
 
