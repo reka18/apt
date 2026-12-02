@@ -7,6 +7,7 @@ holds only the script that publishes them, the public key and these docs.
 
 | Package | What it is |
 |---|---|
+| [aule](https://github.com/reka18/aule) | Keeps self-hosted GitHub Actions runners ready on machines you own |
 | [tailbus](https://github.com/reka18/tailbus) | Direct messages between AI agents on a tailnet, queued until they're read |
 | [tailhop](https://github.com/reka18/tailhop) | Pick a machine on your tailnets and ssh into it, with preflight checks |
 
@@ -32,12 +33,14 @@ Only each package's ten newest versions are kept here. Older releases are
 still on each project's GitHub releases page.
 
 ```sh
-sudo apt install tailbus tailhop
+sudo apt install aule tailbus tailhop
 sudo apt upgrade
 ```
 
 After installing:
 
+- **aule:** run `sudo aule init` to add a pool and start it. Nothing more
+  is needed after an upgrade.
 - **tailbus:** run `tailbus setup all` as your own user (not with `sudo`) to
   start the bus and add the Claude Code plugin. After an upgrade, run
   `tailbus service install`. tailbus is built to work with Tailscale; without
